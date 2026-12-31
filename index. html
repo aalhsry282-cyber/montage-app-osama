@@ -16,7 +16,6 @@
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; user-select: none; }
   body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   
-  /* الشريط العلوي */
   header {
     background: var(--panel); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
     border-bottom: 1px solid #252a34; z-index: 10;
@@ -29,7 +28,6 @@
   }
   .btn-save:active { transform: scale(0.95); }
 
-  /* منطقة العرض (الكانفاس) */
   .workspace {
     flex: 1; display: flex; justify-content: center; align-items: center; position: relative;
     background: radial-gradient(circle, #1a1e26 0%, #0f1115 100%); overflow: hidden; padding: 15px;
@@ -39,7 +37,6 @@
     background: #000; touch-action: none;
   }
 
-  /* شاشة البداية لاختيار ملف */
   .empty-state {
     position: absolute; display: flex; flex-direction: column; align-items: center; gap: 15px; text-align: center;
   }
@@ -51,7 +48,6 @@
   .upload-btn span { font-size: 36px; }
   .upload-btn:active { background: #222630; }
 
-  /* أدوات التحكم السفلية */
   .controls-area {
     background: var(--panel); border-top: 1px solid #252a34; padding-bottom: env(safe-area-inset-bottom);
   }
@@ -74,7 +70,6 @@
   }
   input[type="color"] { width: 36px; height: 36px; border: none; border-radius: 8px; background: none; }
 
-  /* شريط الأدوات الرئيسي */
   .toolbar {
     display: flex; justify-content: space-around; padding: 10px 5px;
   }
@@ -85,7 +80,6 @@
   .tool-btn.active { color: var(--accent); font-weight: bold; }
   .tool-btn i { font-size: 20px; font-style: normal; }
 
-  /* شريط الفيديو */
   .video-bar {
     display: none; align-items: center; gap: 10px; padding: 8px 16px; background: #14171d;
   }
@@ -133,7 +127,6 @@
 </div>
 
 <div class="controls-area">
-  <!-- لوحة الأبعاد -->
   <div class="sub-panel" id="panel-ratio">
     <button class="chip active" onclick="setRatio('orig', this)">الأصلي</button>
     <button class="chip" onclick="setRatio('1:1', this)">1:1 إنستغرام</button>
@@ -141,7 +134,6 @@
     <button class="chip" onclick="setRatio('16:9', this)">16:9 يوتيوب</button>
   </div>
 
-  <!-- لوحة الفلاتر -->
   <div class="sub-panel" id="panel-filter">
     <button class="chip active" onclick="setFilter('none', this)">طبيعي</button>
     <button class="chip" onclick="setFilter('contrast(1.25) saturate(1.3)', this)">سينمائي</button>
@@ -151,7 +143,6 @@
     <button class="chip" onclick="setFilter('brightness(1.2) contrast(1.1)', this)">إضاءة عالية</button>
   </div>
 
-  <!-- لوحة النص -->
   <div class="sub-panel" id="panel-text">
     <div class="text-input-group">
       <input type="text" id="textInput" placeholder="اكتب النص هنا..." oninput="updateText()">
@@ -162,7 +153,6 @@
     </div>
   </div>
 
-  <!-- شريط الأدوات -->
   <div class="toolbar">
     <button class="tool-btn" onclick="openPanel('ratio', this)"><i>📐</i>الأبعاد</button>
     <button class="tool-btn" onclick="openPanel('filter', this)"><i>🎨</i>الفلاتر</button>
@@ -175,7 +165,7 @@
   const ctx = canvas.getContext('2d');
   const fileInput = document.getElementById('fileInput');
   
-  let mediaType = null; // 'image' or 'video'
+  let mediaType = null;
   let imgObj = new Image();
   let vidObj = document.createElement('video');
   vidObj.crossOrigin = "anonymous";
@@ -239,7 +229,6 @@
     let w = mediaType === 'video' ? vidObj.videoWidth : imgObj.width;
     let h = mediaType === 'video' ? vidObj.videoHeight : imgObj.height;
     
-    // تحديد دقة مناسبة للموبايل لضمان السرعة
     const maxDim = 1080;
     if (w > maxDim || h > maxDim) {
       const scale = maxDim / Math.max(w, h);
@@ -270,7 +259,6 @@
     ctx.save();
     ctx.filter = currentFilter;
 
-    // رسم خلفية ضبابية إذا اختلفت الأبعاد (مثل إن شوت)
     if (currentRatio !== 'orig') {
       ctx.save();
       ctx.filter = currentFilter + ' blur(25px) brightness(0.6)';
@@ -278,7 +266,6 @@
       ctx.restore();
     }
 
-    // حساب التناسب لوضع الصورة/الفيديو في المنتصف
     const scale = Math.min(canvas.width / sw, canvas.height / sh);
     const dw = sw * scale;
     const dh = sh * scale;
@@ -288,7 +275,6 @@
     ctx.drawImage(source, dx, dy, dw, dh);
     ctx.restore();
 
-    // رسم النص
     if (overlayText.trim() !== '') {
       ctx.save();
       ctx.font = `bold ${textSize}px system-ui, sans-serif`;
@@ -309,7 +295,6 @@
     }
   }
 
-  // تحريك النص باللمس
   function handleMove(clientX, clientY) {
     if (!isDragging || !overlayText) return;
     const rect = canvas.getBoundingClientRect();
@@ -325,7 +310,6 @@
   canvas.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
   canvas.addEventListener('mouseup', () => isDragging = false);
 
-  // التحكم بالأدوات
   function openPanel(name, btn) {
     document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
@@ -380,7 +364,6 @@
     }
   });
 
-  // التصدير والحفظ
   function exportMedia() {
     if (!mediaType) { showToast('اختر صورة أو فيديو أولاً!'); return; }
     
