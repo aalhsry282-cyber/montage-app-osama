@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>استوديو المونتاج الاحترافي</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181b22;
+    --accent: #ff4757;
+    --accent2: #2ed573;
+    --text: #ffffff;
+    --muted: #8892b0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; user-select: none; }
+  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  
+  /* الشريط العلوي */
+  header {
+    background: var(--panel); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #252a34; z-index: 10;
+  }
+  .logo { font-weight: 800; font-size: 18px; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+  .btn-save {
+    background: linear-gradient(135deg, var(--accent), #ff6b81); color: white; border: none;
+    padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(255, 71, 87, 0.3);
+  }
+  .btn-save:active { transform: scale(0.95); }
+
+  /* منطقة العرض (الكانفاس) */
+  .workspace {
+    flex: 1; display: flex; justify-content: center; align-items: center; position: relative;
+    background: radial-gradient(circle, #1a1e26 0%, #0f1115 100%); overflow: hidden; padding: 15px;
+  }
+  canvas {
+    max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    background: #000; touch-action: none;
+  }
+
+  /* شاشة البداية لاختيار ملف */
+  .empty-state {
+    position: absolute; display: flex; flex-direction: column; align-items: center; gap: 15px; text-align: center;
+  }
+  .upload-btn {
+    background: var(--panel); border: 2px dashed var(--accent); color: var(--text);
+    padding: 25px 40px; border-radius: 20px; font-size: 16px; font-weight: bold; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 10px; transition: 0.2s;
+  }
+  .upload-btn span { font-size: 36px; }
+  .upload-btn:active { background: #222630; }
+
+  /* أدوات التحكم السفلية */
+  .controls-area {
+    background: var(--panel); border-top: 1px solid #252a34; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sub-panel {
+    padding: 12px 16px; display: none; gap: 10px; overflow-x: auto; align-items: center;
+    border-bottom: 1px solid #252a34; scrollbar-width: none;
+  }
+  .sub-panel.active { display: flex; }
+  
+  .chip {
+    background: #252a34; color: var(--text); border: 1px solid #323846; padding: 8px 14px;
+    border-radius: 12px; font-size: 13px; white-space: nowrap; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); font-weight: bold; }
+
+  .text-input-group { display: flex; gap: 8px; width: 100%; align-items: center; }
+  input[type="text"] {
+    flex: 1; background: #252a34; border: 1px solid #323846; color: white; padding: 8px 12px;
+    border-radius: 10px; font-size: 14px; outline: none;
+  }
+  input[type="color"] { width: 36px; height: 36px; border: none; border-radius: 8px; background: none; }
+
+  /* شريط الأدوات الرئيسي */
+  .toolbar {
+    display: flex; justify-content: space-around; padding: 10px 5px;
+  }
+  .tool-btn {
+    background: none; border: none; color: var(--muted); display: flex; flex-direction: column;
+    align-items: center; gap: 4px; font-size: 12px; cursor: pointer; padding: 5px 10px;
+  }
+  .tool-btn.active { color: var(--accent); font-weight: bold; }
+  .tool-btn i { font-size: 20px; font-style: normal; }
+
+  /* شريط الفيديو */
+  .video-bar {
+    display: none; align-items: center; gap: 10px; padding: 8px 16px; background: #14171d;
+  }
+  .play-btn {
+    background: var(--accent2); color: #000; border: none; width: 32px; height: 32px;
+    border-radius: 50%; font-weight: bold; cursor: pointer;
+  }
+  input[type="range"] { flex: 1; accent-color: var(--accent); }
+  
+  #statusToast {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: var(--accent2);
+    color: #000; padding: 8px 20px; border-radius: 20px; font-weight: bold; font-size: 13px;
+    display: none; z-index: 100; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎬 استوديو المونتاج</div>
+  <div style="display:flex; gap:8px;">
+    <button class="chip" onclick="document.getElementById('fileInput').click()">+ ملف جديد</button>
+    <button class="btn-save" onclick="exportMedia()">حفظ</button>
+  </div>
+</header>
+
+<div id="statusToast">جاري التجهيز...</div>
+
+<div class="workspace">
+  <div class="empty-state" id="emptyState">
+    <label class="upload-btn" for="fileInput">
+      <span>📁</span>
+      اضغط لاختيار صورة أو فيديو
+    </label>
+    <p style="color: var(--muted); font-size: 13px;">يعمل بدون إنترنت وبدون علامة مائية</p>
+  </div>
+  <canvas id="editorCanvas" style="display:none;"></canvas>
+  <input type="file" id="fileInput" accept="image/*,video/*" style="display:none;">
+</div>
+
+<div class="video-bar" id="videoBar">
+  <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+  <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1">
+  <span id="timeDisplay" style="font-size:11px; color:var(--muted);">00:00</span>
+</div>
+
+<div class="controls-area">
+  <!-- لوحة الأبعاد -->
+  <div class="sub-panel" id="panel-ratio">
+    <button class="chip active" onclick="setRatio('orig', this)">الأصلي</button>
+    <button class="chip" onclick="setRatio('1:1', this)">1:1 إنستغرام</button>
+    <button class="chip" onclick="setRatio('9:16', this)">9:16 ريلز / تيك توك</button>
+    <button class="chip" onclick="setRatio('16:9', this)">16:9 يوتيوب</button>
+  </div>
+
+  <!-- لوحة الفلاتر -->
+  <div class="sub-panel" id="panel-filter">
+    <button class="chip active" onclick="setFilter('none', this)">طبيعي</button>
+    <button class="chip" onclick="setFilter('contrast(1.25) saturate(1.3)', this)">سينمائي</button>
+    <button class="chip" onclick="setFilter('sepia(0.35) saturate(1.4)', this)">دافئ</button>
+    <button class="chip" onclick="setFilter('hue-rotate(180deg) saturate(1.1)', this)">بارد</button>
+    <button class="chip" onclick="setFilter('grayscale(1) contrast(1.2)', this)">أبيض وأسود</button>
+    <button class="chip" onclick="setFilter('brightness(1.2) contrast(1.1)', this)">إضاءة عالية</button>
+  </div>
+
+  <!-- لوحة النص -->
+  <div class="sub-panel" id="panel-text">
+    <div class="text-input-group">
+      <input type="text" id="textInput" placeholder="اكتب النص هنا..." oninput="updateText()">
+      <input type="color" id="textColor" value="#ffffff" onchange="updateText()">
+      <button class="chip" onclick="changeTextSize(6)">A+</button>
+      <button class="chip" onclick="changeTextSize(-6)">A-</button>
+      <button class="chip" style="background:#ff4757;" onclick="clearText()">مسح</button>
+    </div>
+  </div>
+
+  <!-- شريط الأدوات -->
+  <div class="toolbar">
+    <button class="tool-btn" onclick="openPanel('ratio', this)"><i>📐</i>الأبعاد</button>
+    <button class="tool-btn" onclick="openPanel('filter', this)"><i>🎨</i>الفلاتر</button>
+    <button class="tool-btn" onclick="openPanel('text', this)"><i>🔤</i>نص</button>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('editorCanvas');
+  const ctx = canvas.getContext('2d');
+  const fileInput = document.getElementById('fileInput');
+  
+  let mediaType = null; // 'image' or 'video'
+  let imgObj = new Image();
+  let vidObj = document.createElement('video');
+  vidObj.crossOrigin = "anonymous";
+  vidObj.playsInline = true;
+  
+  let currentRatio = 'orig';
+  let currentFilter = 'none';
+  let overlayText = '';
+  let textColor = '#ffffff';
+  let textSize = 42;
+  let textX = 0.5;
+  let textY = 0.5;
+  let isDragging = false;
+  let animFrame;
+
+  function showToast(msg) {
+    const t = document.getElementById('statusToast');
+    t.innerText = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3000);
+  }
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    
+    document.getElementById('emptyState').style.display = 'none';
+    canvas.style.display = 'block';
+
+    if (file.type.startsWith('video/')) {
+      mediaType = 'video';
+      vidObj.src = url;
+      vidObj.onloadedmetadata = () => {
+        document.getElementById('videoBar').style.display = 'flex';
+        setupCanvasSize();
+        vidObj.play();
+        document.getElementById('playBtn').innerText = '⏸';
+        renderLoop();
+      };
+      vidObj.ontimeupdate = () => {
+        const pct = (vidObj.currentTime / vidObj.duration) * 100;
+        document.getElementById('seekBar').value = pct || 0;
+        const mins = Math.floor(vidObj.currentTime / 60).toString().padStart(2, '0');
+        const secs = Math.floor(vidObj.currentTime % 60).toString().padStart(2, '0');
+        document.getElementById('timeDisplay').innerText = `${mins}:${secs}`;
+      };
+    } else {
+      mediaType = 'image';
+      document.getElementById('videoBar').style.display = 'none';
+      vidObj.pause();
+      imgObj.src = url;
+      imgObj.onload = () => {
+        setupCanvasSize();
+        drawFrame();
+      };
+    }
+  });
+
+  function setupCanvasSize() {
+    let w = mediaType === 'video' ? vidObj.videoWidth : imgObj.width;
+    let h = mediaType === 'video' ? vidObj.videoHeight : imgObj.height;
+    
+    // تحديد دقة مناسبة للموبايل لضمان السرعة
+    const maxDim = 1080;
+    if (w > maxDim || h > maxDim) {
+      const scale = maxDim / Math.max(w, h);
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+
+    if (currentRatio === '1:1') {
+      const s = Math.max(w, h);
+      canvas.width = s; canvas.height = s;
+    } else if (currentRatio === '9:16') {
+      canvas.width = 720; canvas.height = 1280;
+    } else if (currentRatio === '16:9') {
+      canvas.width = 1280; canvas.height = 720;
+    } else {
+      canvas.width = w; canvas.height = h;
+    }
+    if (mediaType === 'image') drawFrame();
+  }
+
+  function drawFrame() {
+    const source = mediaType === 'video' ? vidObj : imgObj;
+    const sw = mediaType === 'video' ? vidObj.videoWidth : imgObj.width;
+    const sh = mediaType === 'video' ? vidObj.videoHeight : imgObj.height;
+    if (!sw || !sh) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.filter = currentFilter;
+
+    // رسم خلفية ضبابية إذا اختلفت الأبعاد (مثل إن شوت)
+    if (currentRatio !== 'orig') {
+      ctx.save();
+      ctx.filter = currentFilter + ' blur(25px) brightness(0.6)';
+      ctx.drawImage(source, -30, -30, canvas.width + 60, canvas.height + 60);
+      ctx.restore();
+    }
+
+    // حساب التناسب لوضع الصورة/الفيديو في المنتصف
+    const scale = Math.min(canvas.width / sw, canvas.height / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const dx = (canvas.width - dw) / 2;
+    const dy = (canvas.height - dh) / 2;
+
+    ctx.drawImage(source, dx, dy, dw, dh);
+    ctx.restore();
+
+    // رسم النص
+    if (overlayText.trim() !== '') {
+      ctx.save();
+      ctx.font = `bold ${textSize}px system-ui, sans-serif`;
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 8;
+      ctx.fillText(overlayText, canvas.width * textX, canvas.height * textY);
+      ctx.restore();
+    }
+  }
+
+  function renderLoop() {
+    if (mediaType === 'video') {
+      drawFrame();
+      animFrame = requestAnimationFrame(renderLoop);
+    }
+  }
+
+  // تحريك النص باللمس
+  function handleMove(clientX, clientY) {
+    if (!isDragging || !overlayText) return;
+    const rect = canvas.getBoundingClientRect();
+    textX = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+    textY = Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height));
+    if (mediaType === 'image') drawFrame();
+  }
+
+  canvas.addEventListener('touchstart', () => isDragging = true);
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e.touches[0].clientX, e.touches[0].clientY); });
+  canvas.addEventListener('touchend', () => isDragging = false);
+  canvas.addEventListener('mousedown', () => isDragging = true);
+  canvas.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+  canvas.addEventListener('mouseup', () => isDragging = false);
+
+  // التحكم بالأدوات
+  function openPanel(name, btn) {
+    document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function setRatio(ratio, btn) {
+    currentRatio = ratio;
+    btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    setupCanvasSize();
+  }
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    if (mediaType === 'image') drawFrame();
+  }
+
+  function updateText() {
+    overlayText = document.getElementById('textInput').value;
+    textColor = document.getElementById('textColor').value;
+    if (mediaType === 'image') drawFrame();
+  }
+
+  function changeTextSize(delta) {
+    textSize = Math.max(16, Math.min(120, textSize + delta));
+    if (mediaType === 'image') drawFrame();
+  }
+
+  function clearText() {
+    document.getElementById('textInput').value = '';
+    overlayText = '';
+    if (mediaType === 'image') drawFrame();
+  }
+
+  function togglePlay() {
+    if (vidObj.paused) {
+      vidObj.play();
+      document.getElementById('playBtn').innerText = '⏸';
+    } else {
+      vidObj.pause();
+      document.getElementById('playBtn').innerText = '▶';
+    }
+  }
+
+  document.getElementById('seekBar').addEventListener('input', (e) => {
+    if (vidObj.duration) {
+      vidObj.currentTime = (e.target.value / 100) * vidObj.duration;
+    }
+  });
+
+  // التصدير والحفظ
+  function exportMedia() {
+    if (!mediaType) { showToast('اختر صورة أو فيديو أولاً!'); return; }
+    
+    if (mediaType === 'image') {
+      const link = document.createElement('a');
+      link.download = 'montage_' + Date.now() + '.png';
+      link.href = canvas.toDataURL('image/png', 1.0);
+      link.click();
+      showToast('تم حفظ الصورة في الاستوديو!');
+    } else {
+      showToast('جاري تسجيل وحفظ الفيديو... انتظر حتى ينتهي');
+      vidObj.currentTime = 0;
+      vidObj.play();
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'video_montage_' + Date.now() + '.webm';
+        a.click();
+        showToast('تم حفظ الفيديو بنجاح!');
+      };
+      recorder.start();
+      vidObj.onended = () => {
+        recorder.stop();
+        vidObj.onended = null;
+      };
+    }
+  }
+</script>
+</body>
+</html>
